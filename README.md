@@ -1,6 +1,6 @@
 # PrintGuard Pro
 
-**工业级印前预检、参数化刀模展开与 2D/3D 单源同步工程打样工作台**
+**纯前端印前工艺审稿与 Adobe Illustrator 插件桥接台 · DXF 刀模逆向 × 2D/3D 单源同步 × 工艺护照门禁**
 
 [![CI](https://github.com/11122313211/printguard-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/11122313211/printguard-pro/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](./LICENSE)
@@ -9,7 +9,7 @@
 [![Backend](https://img.shields.io/badge/Backend-Python%20Stdlib%20%2B%20pypdfium2%20(Optional)-16a34a?style=flat-square)](./server.py)
 [![Tests](https://img.shields.io/badge/Unit%20Tests-10%20Suites%20%7C%207%20Browser%20Probes-d97706?style=flat-square)](./scripts/run-tests.mjs)
 
-**PrintGuard Pro** 面向包装印刷印前工程师、结构设计师与打样质检团队，在浏览器内提供「**真实 PDF/图稿/DXF 直导 → 印前物理光学预检 → FOGRA39 像素级软打样 → 2D/3D 同源铰链折叠 → 机读+人话预检报告**」全链路闭环。零前端打包构建步骤，开箱即用。
+**PrintGuard Pro** 定位为**纯前端零构建的印前工艺审稿与 Illustrator 桥接台**，面向印厂印前审稿、AI 设计师与打样质检团队，在浏览器内提供「**Adobe Illustrator CEP / 本地 PDF·DXF 直导 → 任意刀模逆向 2D/3D 同源折叠 → FOGRA39 软打样与条码/CITO/CIP3 工艺审计 → Color Workshop 工艺护照与专色门禁 → 机读+人话预检报告**」全链路审稿体验，无需前端打包构建，开箱即用。
 
 ![PrintGuard Pro 工作台总览](./docs/assets/workbench-overview.png)
 
@@ -182,6 +182,18 @@ node scripts/run-tests.mjs
 - [`probes/waste_probe.html`](./probes/waste_probe.html) — CIP3 损耗预测与 EMA 回填校准校验
 - [`probes/restore_probe.html`](./probes/restore_probe.html) — 本地快照参数级感知与恢复横幅校验
 - [`probes/ingest_probe.html`](./probes/ingest_probe.html) — Illustrator 草稿推送、落盘与自动轮询刷新校验
+
+---
+
+## 与配套项目的定位边界
+
+在包装与印刷印前工具矩阵中，三个核心仓库按 **「定标准 → 做装配 → 做审稿」** 明确分工：
+
+| 项目 | 定位 | 核心专注域 |
+|---|---|---|
+| **PrintGuard Pro**（本仓库） | **纯前端审稿与 AI 插件桥接台**（零构建 · 即开即用） | Adobe Illustrator CEP 面板直推、任意 DXF 刀模逆向 3D 折叠、条码 BWR / CITO 压痕 / CIP3 墨区与损耗 EMA 审计，并通过 `module_workshop_bridge.js` 消费 `color-workshop` 工艺护照与专色门禁 |
+| **[color-workshop](https://github.com/11122313211/color-workshop)** | **色彩工程与工艺中枢**（持久化 · 上游标准真源） | 工艺 ICC 生命周期库、零依赖二进制深度体检与 iccMAX/HDR（CICP·PQ·HLG）、LAB→CMYK 配方反查与 EMA 补偿、真 3D 色域、多轮印刷校准收敛、四光源光谱风险、PDF/X-4 与不可变工艺护照 |
+| **[PackStudio](https://github.com/11122313211/PackStudio)** | **单件包装结构与拼版装配台**（无状态 · 4 核心依赖） | 从零生成 18 类参数化盒型刀版、14 项机械校验、图稿拖放落位、离屏 `ΔE00` 软打样、CMYK TIFF 转档与五格式矢量刀版出片 |
 
 ---
 
