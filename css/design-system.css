@@ -319,11 +319,18 @@ input[type="range"].glass-slider::-moz-range-thumb {
  * ==================================================================== */
 .activity-dock { width: 56px; transition: width 0.2s ease; }
 .flyout-drawer {
+  min-height: 0;
+  max-height: 100%;
+  max-width: calc(100vw - 56px);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, width 0.25s ease;
+}
+.drawer-panel {
+  min-height: 0;
 }
 .flyout-drawer.pinned {
   position: relative !important;
   left: 0 !important; top: 0 !important; bottom: 0 !important;
+  height: 100%;
   transform: translateX(0) !important;
   opacity: 1 !important;
   pointer-events: auto !important;
@@ -354,6 +361,10 @@ input[type="range"].glass-slider::-moz-range-thumb {
   box-shadow: 0 0 14px -2px rgba(8, 145, 178, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
 }
 .dock-tab-btn.active .active-indicator { display: block !important; }
+/* 抽屉展开时隐藏当前激活页签的悬浮提示，避免遮挡抽屉标题栏 */
+.activity-dock.has-open-drawer .dock-tab-btn.active + .glass-tooltip {
+  opacity: 0 !important;
+}
 
 /* ====================================================================
  * 6. 动画（修复旧版 animate-fade-in 幽灵类）

@@ -23,7 +23,8 @@ const suites = [
   { name: '预检人话解释与分级门禁', file: 'modules/module_preflight_explainer.js' },
   { name: 'Color Workshop 工艺护照桥接', file: 'modules/module_workshop_bridge.js' },
   { name: 'CIP3 损耗预测与 EMA 学习', file: 'modules/module_waste_predictor.js' },
-  { name: '本地持久化与工程文件往返', file: 'js/app-store.js' }
+  { name: '本地持久化与工程文件往返', file: 'js/app-store.js' },
+  { name: '生产级真值体检与审稿交付单', file: 'js/app-audit.js' }
 ];
 
 console.log('============================================================');

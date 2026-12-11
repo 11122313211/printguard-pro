@@ -88,23 +88,56 @@
     show(result, '', '正在提取文档数据…');
     var d = document.getElementById('cbDieline').checked;
     var a = document.getElementById('cbArtwork').checked;
+    // 优先通过 HTTP POST /api/ingest 直推（无需写死 drop 目录），离线时自动回退落盘模式
     cs.evalScript(
-      'PrintGuardBridge.extractAndSendSilent(' + d + ',' + a + ')',
+      'PrintGuardBridge.extractPayloadJson(' + d + ',' + a + ')',
       function (ret) {
-        btn.disabled = false;
         var r;
         try { r = JSON.parse(ret); } catch (e) { r = { ok: false, error: String(ret) }; }
-        if (!r.ok) {
+        if (!r.ok || !r.payload) {
+          btn.disabled = false;
           show(result, 'err', '提取失败：' + (r.error || ret));
           return;
         }
-        var lines = ['✓ 草稿已入库',
-          '刀线 DXF：' + (r.dxf ? '包含' : '未包含'),
-          '图稿 PNG：' + (r.artwork ? '包含' : '未包含')];
-        if (typeof r.liveText === 'number') lines.push('活动文字：' + r.liveText + ' 处');
-        show(result, 'ok', lines.join('\n'));
-        ping();
-        cs.openURLInDefaultBrowser(SERVER + '/index.html#ingest=latest');
+        r.payload.source = 'illustrator-cep';
+        var xhr = new XMLHttpRequest();
+        xhr.timeout = 12000;
+        xhr.open('POST', SERVER + '/api/ingest', true);
+        xhr.setRequestHeader('Content-Type', 'application/json; charset=utf-8');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            btn.disabled = false;
+            var resp = {};
+            try { resp = JSON.parse(xhr.responseText); } catch (eP) {}
+            var lines = ['✓ 已通过 HTTP 直推至工作台',
+              '刀线 DXF：' + (r.dxf ? '包含' : '未包含'),
+              '图稿 PNG：' + (r.artwork ? '包含' : '未包含')];
+            if (typeof r.liveText === 'number') lines.push('活动文字：' + r.liveText + ' 处');
+            show(result, 'ok', lines.join('\n'));
+            ping();
+            cs.openURLInDefaultBrowser(resp.openUrl || (SERVER + '/index.html#ingest=latest'));
+          } else {
+            // 服务未连 → 自动回退至 drop 目录落盘
+            cs.evalScript('PrintGuardBridge.extractAndSendSilent(' + d + ',' + a + ')', function (ret2) {
+              btn.disabled = false;
+              var r2 = {};
+              try { r2 = JSON.parse(ret2); } catch (e2) { r2 = { ok: false, error: String(ret2) }; }
+              if (!r2.ok) { show(result, 'err', 'HTTP 推送与离线落盘均失败：' + (r2.error || ret2)); return; }
+              show(result, 'ok', '✓ 服务离线，已落盘至：\n' + r2.file);
+            });
+          }
+        };
+        xhr.onerror = xhr.ontimeout = function () {
+          cs.evalScript('PrintGuardBridge.extractAndSendSilent(' + d + ',' + a + ')', function (ret2) {
+            btn.disabled = false;
+            var r2 = {};
+            try { r2 = JSON.parse(ret2); } catch (e2) { r2 = { ok: false, error: String(ret2) }; }
+            if (!r2.ok) { show(result, 'err', '服务未连接且落盘失败：' + (r2.error || ret2)); return; }
+            show(result, 'ok', '✓ 服务未连接，已落盘草稿：\n' + r2.file);
+          });
+        };
+        xhr.send(JSON.stringify(r.payload));
       });
   });
 

@@ -24,5 +24,27 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Syntax check modular JS files
+        run: for f in js/*.js; do node --check "$f"; done
+
       - name: Run unit test suites
         run: node scripts/run-tests.mjs
+
+  pdf-preflight:
+    name: Python PDF Deep Inspection (Python 3.11)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PDF preflight dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run PDF deep preflight & CORS tests
+        run: python scripts/test-pdf-inspect.py

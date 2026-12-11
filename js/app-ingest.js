@@ -135,6 +135,9 @@
     deps.applySnapshot(snap, true); /* 外部导入：撤销栈断点重置 */
     lastApplied = { id: draft.id, doc: draft.doc || {}, checks: draft.checks || {}, appliedAt: Date.now() };
     lastSpotCheck = null;
+    if (typeof deps.onDraftApplied === 'function') {
+      deps.onDraftApplied(lastApplied);
+    }
     renderIngestSummary();
     refreshDrafts(); /* 立即刷新草稿列表，让「已应用」徽章即时生效（离线时仅重绘离线文案，无害） */
     deps.showToast('已应用外部草稿「' + ((draft.doc && draft.doc.name) || draft.id) + '」', 'success');
@@ -183,6 +186,9 @@
       if (!result || seq !== spotCheckSeq) return result;
       lastSpotCheck = { loading: false, offline: false, baseUrl: baseUrl, result: result };
       renderIngestSummary();
+      if (deps && typeof deps.onSpotCheckUpdated === 'function') {
+        deps.onSpotCheckUpdated(lastSpotCheck);
+      }
       return result;
     }).catch(function (err) {
       if (seq !== spotCheckSeq) return null;
@@ -214,9 +220,13 @@
    * ------------------------------------------------------------------ */
   function renderServerStatus() {
     var badge = el('ingestServerBadge');
-    if (!badge) return;
-    badge.textContent = serverOnline ? '服务已连接' : '服务未连接（脚本/手动模式）';
-    badge.style.color = serverOnline ? '#0f766e' : '#94a3b8';
+    if (badge) {
+      badge.textContent = serverOnline ? 'AI 桥接已连接' : '本地离线模式';
+      badge.style.color = serverOnline ? '#0f766e' : '#64748b';
+    }
+    if (deps && typeof deps.onServerStatusChange === 'function') {
+      deps.onServerStatusChange(serverOnline);
+    }
   }
 
   function renderIngestSummary() {

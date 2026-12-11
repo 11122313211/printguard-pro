@@ -24,14 +24,35 @@
 (function PrintGuardExtract() {
 
   var CFG = {
-    DROP_DIR:    'E:/包装印刷工作台/ingest_drop',   /* server.py 的 ingest_drop 目录 */
+    DROP_DIR:    '',                                /* 运行时按 配置文件 → 脚本相对路径 → 临时目录 自动解析 */
     SERVER_URL:  'http://127.0.0.1:8787',           /* 工作台地址（须与 server.py 端口一致） */
-    PNG_PPI:     100,                               /* 图稿导出分辨率 */
-    PNG_MAX_B64: 10 * 1024 * 1024,                  /* base64 超过 10MB 放弃图稿 */
+    PNG_PPI:     150,                               /* 图稿导出分辨率 */
+    PNG_MAX_B64: 12 * 1024 * 1024,                  /* base64 超过 12MB 放弃图稿 */
     MAX_POINTS:  30000,                             /* 刀线采样点总量保险丝 */
     MAX_TEXT_SCAN: 300,                             /* 字体扫描文本框上限 */
     BEZIER_STEPS: 10                                /* 贝塞尔扁平化分段数 */
   };
+
+  /* 读取持久化用户配置（~/.printguard_config 或 UserData/PrintGuardPro/config.txt），彻底消除开发者本机硬编码路径 */
+  function loadUserConfig() {
+    try {
+      var cfgFile = new File(Folder.userData.fsName + '/PrintGuardPro/config.txt');
+      if (cfgFile.exists) {
+        cfgFile.encoding = 'UTF-8';
+        cfgFile.open('r');
+        var raw = cfgFile.read();
+        cfgFile.close();
+        var lines = String(raw || '').split(/\r?\n/);
+        for (var i = 0; i < lines.length; i++) {
+          var m = lines[i].match(/^([A-Z_]+)=(.*)$/);
+          if (!m) continue;
+          if (m[1] === 'DROP_DIR' && m[2]) CFG.DROP_DIR = m[2];
+          if (m[1] === 'SERVER_URL' && m[2]) CFG.SERVER_URL = m[2];
+        }
+      }
+    } catch (eCfg) { /* 忽略配置读取异常 */ }
+  }
+  loadUserConfig();
 
   var PT2MM = 25.4 / 72;
 
@@ -109,6 +130,7 @@
     this.paths = [];
     this.truncated = false;
     this.budget = budget;
+    this.nonOverprintCount = 0;
   }
 
   Sink.prototype.push = function (xPt, yPt) {
@@ -131,6 +153,9 @@
     if (pathItem.guides) return;
     var n = pathItem.pathPoints.length;
     if (n < 2) return;
+    try {
+      if (pathItem.stroked && !pathItem.strokeOverprint) sink.nonOverprintCount++;
+    } catch (eOp) { /* ignore */ }
     sink.paths.push({ pts: [], closed: !!pathItem.closed });
     var pts = pathItem.pathPoints;
     var p0 = pts[0].anchor;
@@ -175,7 +200,7 @@
 
   function collectDieline(doc) {
     var rect = doc.artboards[0].artboardRect; /* [left, top, right, bottom]，y 向上 */
-    var result = { cutPaths: [], creasePaths: [], cutLayers: [], creaseLayers: [], truncated: false };
+    var result = { cutPaths: [], creasePaths: [], cutLayers: [], creaseLayers: [], truncated: false, nonOverprintCount: 0 };
     for (var i = 0; i < doc.layers.length; i++) {
       var kind = classifyLayerName(doc.layers[i].name);
       if (!kind) continue;
@@ -186,6 +211,7 @@
       var target = (kind === 'cut') ? result.cutPaths : result.creasePaths;
       for (var p = 0; p < sink.paths.length; p++) target.push(sink.paths[p]);
       result.truncated = result.truncated || sink.truncated;
+      result.nonOverprintCount += sink.nonOverprintCount;
     }
     return result;
   }
@@ -278,6 +304,42 @@
     } catch (eSw) { /* 色板读取失败不致命 */ }
     info.spotSwatches = spots;
     info.spotColorDetails = spotDetails;
+
+    /* 嵌入/链接位图有效 PPI 检查 */
+    var imgCount = 0, lowResCount = 0, minPpi = null;
+    try {
+      var rItems = doc.rasterItems;
+      for (var ri = 0; ri < rItems.length && ri < 80; ri++) {
+        try {
+          var rIt = rItems[ri];
+          var wIn = Math.abs(rIt.width) / 72.0;
+          var hIn = Math.abs(rIt.height) / 72.0;
+          if (wIn > 0.01 && hIn > 0.01 && rIt.boundingBox) {
+            imgCount++;
+            var ppi = Math.round(72.0 * Math.min(
+              Math.abs(rIt.matrix ? rIt.matrix.mValueA : 1) > 0 ? (1 / Math.abs(rIt.matrix.mValueA)) : 1,
+              Math.abs(rIt.matrix ? rIt.matrix.mValueD : 1) > 0 ? (1 / Math.abs(rIt.matrix.mValueD)) : 1
+            ));
+            if (ppi > 0) {
+              if (minPpi === null || ppi < minPpi) minPpi = ppi;
+              if (ppi < 250) lowResCount++;
+            }
+          }
+        } catch (eRi) { /* ignore */ }
+      }
+    } catch (eRast) { /* ignore */ }
+    info.images = { count: imgCount, minEffectivePpi: minPpi, lowResCount: lowResCount };
+
+    /* 文档出血设置（若当前版本 AI 暴露 bleedOffsetRect） */
+    info.bleedMm = null;
+    try {
+      if (doc.bleedOffsetRect && doc.bleedOffsetRect.length === 4) {
+        var br = doc.bleedOffsetRect;
+        var bTop = mm(Math.abs(br[0])), bLeft = mm(Math.abs(br[1])), bBot = mm(Math.abs(br[2])), bRight = mm(Math.abs(br[3]));
+        info.bleedMm = { top: bTop, bottom: bBot, left: bLeft, right: bRight, min: Math.min(bTop, bBot, bLeft, bRight) };
+      }
+    } catch (eBl) { /* ignore */ }
+
     return info;
   }
 
@@ -335,6 +397,12 @@
       if (d.rgb) segs.push('"rgb":' + jnumArr(d.rgb));
       return '{' + segs.join(',') + '}';
     }
+    var bleedJson = info.bleedMm
+      ? ('{"top":' + jnum(info.bleedMm.top) + ',"bottom":' + jnum(info.bleedMm.bottom) + ',"left":' + jnum(info.bleedMm.left) + ',"right":' + jnum(info.bleedMm.right) + ',"min":' + jnum(info.bleedMm.min) + '}')
+      : 'null';
+    var imgJson = info.images
+      ? ('{"count":' + info.images.count + ',"minEffectivePpi":' + jnum(info.images.minEffectivePpi) + ',"lowResCount":' + info.images.lowResCount + '}')
+      : 'null';
     parts.push('"checks":{' +
       '"liveTextCount":' + info.liveTextCount + ',' +
       '"liveTextTotal":' + info.liveTextTotal + ',' +
@@ -343,6 +411,9 @@
       '"spotColorDetails":[' + joinMap(info.spotColorDetails || [], jspotDetail) + '],' +
       '"dielineLayers":{"cut":[' + joinMap(collected.cutLayers, jstr) +
       '],"crease":[' + joinMap(collected.creaseLayers, jstr) + ']},' +
+      '"dielineOverprintIssue":' + (collected.nonOverprintCount || 0) + ',' +
+      '"images":' + imgJson + ',' +
+      '"bleedMm":' + bleedJson + ',' +
       '"truncated":' + (collected.truncated ? 'true' : 'false') + '}');
     if (dxfString) parts.push('"dxf":' + jstr(dxfString));
     if (artworkDataUrl) parts.push('"artworkDataUrl":' + jstr(artworkDataUrl));
@@ -350,11 +421,20 @@
   }
 
   /* ---------------------------------------------------------------
-   * drop 目录写入 + 打开工作台
+   * drop 目录解析（零硬编码：配置 → 脚本相对工作台目录 → 系统临时目录）
    * --------------------------------------------------------------- */
   function resolveDropDir() {
-    var f = new Folder(CFG.DROP_DIR);
-    if (f.exists) return f;
+    if (CFG.DROP_DIR) {
+      var fCfg = new Folder(CFG.DROP_DIR);
+      if (fCfg.exists) return fCfg;
+    }
+    try {
+      var selfFile = new File($.fileName);
+      if (selfFile && selfFile.parent && selfFile.parent.parent) {
+        var repoDrop = new Folder(selfFile.parent.parent.fsName + '/ingest_drop');
+        if (repoDrop.exists) return repoDrop;
+      }
+    } catch (eRel) { /* ignore */ }
     var fallback = new Folder(Folder.temp + '/printguard_ingest_drop');
     if (!fallback.exists) fallback.create();
     return fallback;
@@ -387,8 +467,7 @@
   /* ---------------------------------------------------------------
    * 提取主流程
    * --------------------------------------------------------------- */
-  function extractCore(includeDieline, includeArtwork) {
-    /* 返回 { file, dxf, artworkUrl, cutCount, creaseCount }；异常向上抛 */
+  function extractDraftPayload(includeDieline, includeArtwork) {
     var doc = app.activeDocument;
     var info = collectDocInfo(doc);
     var collected = collectDieline(doc);
@@ -409,15 +488,21 @@
     }
 
     var draft = buildDraft(info, collected, dxfString, artworkDataUrl);
-    var file = writeDraft(draft);
     return {
-      file: file.fsName,
+      draftJson: draft,
       dxf: dxfString,
       artworkUrl: artworkDataUrl,
       cutCount: collected.cutPaths.length,
       creaseCount: collected.creasePaths.length,
       liveText: info.liveTextCount
     };
+  }
+
+  function extractCore(includeDieline, includeArtwork) {
+    var r = extractDraftPayload(includeDieline, includeArtwork);
+    var file = writeDraft(r.draftJson);
+    r.file = file.fsName;
+    return r;
   }
 
   function summarizeResult(r, openAfterSend) {
@@ -505,7 +590,7 @@
    * 调 openDialog；CEP 面板经 ScriptPath 自动加载后调 extractAndSendSilent）
    * --------------------------------------------------------------- */
   this.PrintGuardBridge = {
-    version: '1.0',
+    version: '2.0',
     openDialog: function () {
       try {
         mainDialog();
@@ -513,17 +598,32 @@
         alert('PrintGuard 提取出错：' + (eDlg && eDlg.message ? eDlg.message : eDlg));
       }
     },
-    /* CEP 静默提取：落盘草稿，返回 JSON 摘要字符串（不弹窗） */
+    /* CEP 首选：直接返回草稿 JSON 给面板走 HTTP POST /api/ingest（免配置本地 drop 路径） */
+    extractPayloadJson: function (includeDieline, includeArtwork) {
+      try {
+        var r = extractDraftPayload(includeDieline !== false, includeArtwork !== false);
+        return '{"ok":true,"dxf":' + (r.dxf ? 'true' : 'false') +
+          ',"artwork":' + (r.artworkUrl ? 'true' : 'false') +
+          ',"cutCount":' + r.cutCount +
+          ',"creaseCount":' + r.creaseCount +
+          ',"liveText":' + r.liveText +
+          ',"payload":' + r.draftJson + '}';
+      } catch (ePay) {
+        return '{"ok":false,"error":' + jstr(ePay && ePay.message ? ePay.message : ePay) + '}';
+      }
+    },
+    /* 离线兜底：落盘 drop 目录，返回手写 ES3 JSON 摘要（不依赖内置 JSON.stringify） */
     extractAndSendSilent: function (includeDieline, includeArtwork) {
       try {
         var r = extractCore(includeDieline !== false, includeArtwork !== false);
-        return JSON.stringify({
-          ok: true, file: r.file,
-          dxf: !!r.dxf, artwork: !!r.artworkUrl,
-          cutCount: r.cutCount, creaseCount: r.creaseCount, liveText: r.liveText
-        });
+        return '{"ok":true,"file":' + jstr(r.file) +
+          ',"dxf":' + (r.dxf ? 'true' : 'false') +
+          ',"artwork":' + (r.artworkUrl ? 'true' : 'false') +
+          ',"cutCount":' + r.cutCount +
+          ',"creaseCount":' + r.creaseCount +
+          ',"liveText":' + r.liveText + '}';
       } catch (eSilent) {
-        return JSON.stringify({ ok: false, error: String(eSilent && eSilent.message ? eSilent.message : eSilent) });
+        return '{"ok":false,"error":' + jstr(eSilent && eSilent.message ? eSilent.message : eSilent) + '}';
       }
     }
   };
