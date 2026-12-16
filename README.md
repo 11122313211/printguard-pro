@@ -3,7 +3,7 @@
 **纯前端印前工艺审稿与 Adobe Illustrator 插件桥接台 · DXF 刀模逆向 × 2D/3D 单源同步 × 工艺护照门禁**
 
 [![CI](https://github.com/11122313211/printguard-pro/actions/workflows/ci.yml/badge.svg)](https://github.com/11122313211/printguard-pro/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](./LICENSE)
+[![License: GNU AGPL-3.0](https://img.shields.io/badge/License-GNU%20AGPL--3.0-2563eb?style=flat-square)](./LICENSE)
 [![Standards](https://img.shields.io/badge/Standards-ISO%2012647--2%20%7C%20PDF%2FX--4%20%7C%20GS1-0284c7?style=flat-square)](./docs/架构判别报告.md)
 [![Architecture](https://img.shields.io/badge/Frontend-Zero--Build%20SPA%20%7C%20Canvas%202D%20%2B%20Three.js-0f172a?style=flat-square)](./index.html)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Stdlib%20%2B%20pypdfium2%20(Optional)-16a34a?style=flat-square)](./server.py)
@@ -156,7 +156,7 @@ printguard-pro/
 │   └── assets/                       # README 实机预览图资源
 ├── CHANGELOG.md                      # Keep a Changelog 版本演进记录
 ├── .editorconfig                     # 跨平台编码、缩进与换行符规范
-└── LICENSE                           # MIT 开源许可证
+└── LICENSE                           # GNU AGPL-3.0 开源许可证
 ```
 
 ---
@@ -207,4 +207,4 @@ node scripts/run-tests.mjs
 
 ## 开源许可
 
-本项目采用 [MIT License](./LICENSE) 开源，详见 `LICENSE` 文件。
+本项目采用 [GNU AGPL-3.0](./LICENSE)（GNU Affero General Public License v3.0）开源，详见 `LICENSE` 文件。

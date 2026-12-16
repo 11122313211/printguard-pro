@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 变更（Changed）
+- **开源协议变更**：将项目开源协议由 MIT 变更为 GNU Affero General Public License v3.0（`GNU AGPL-3.0`），更新 `LICENSE` 协议全文及 `README.md` 许可证徽章与声明。
+
 ### 新增（Added）
 - **仓库开源与 CI 基础设施**：补充标准 MIT 许可证（`LICENSE`）、GitHub Actions 单元测试工作流（`.github/workflows/ci.yml`，Ubuntu + Node.js 20）、`.editorconfig` 统一代码格式规范与 `CHANGELOG.md`，并在 `README.md` 顶部补充实时 CI 与 MIT License 徽章。
 
