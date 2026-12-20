@@ -5,4 +5,4 @@
 # Pillow 同时用于 pypdfium2 降级路径的 PNG 导出（bitmap.to_pil）以及 scripts/test-pdf-inspect.py 测试样本构造。
 pymupdf>=2.2
 pypdfium2>=4.0.0
-Pillow>=10.0.0
+Pillow>=13.0.0
