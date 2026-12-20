@@ -3,6 +3,6 @@
 # 推荐安装 pymupdf（单库解锁 POST /api/inspect-pdf 真实 PDF 深度体检：TrimBox/BleedBox 四边出血、
 # 字体嵌入、图像有效 DPI、RGB/专色通道、透明/叠印与 200 DPI 渲染）；未装时可降级 pypdfium2 + Pillow 基础渲染。
 # Pillow 同时用于 pypdfium2 降级路径的 PNG 导出（bitmap.to_pil）以及 scripts/test-pdf-inspect.py 测试样本构造。
-pymupdf>=1.24.0
+pymupdf>=2.2
 pypdfium2>=4.0.0
 Pillow>=10.0.0
